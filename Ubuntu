@@ -1,0 +1,58 @@
+sudo apt update && sudo apt upgrade -y
+
+# Create Prometheus user
+sudo useradd --no-create-home --shell /bin/false prometheus
+sudo mkdir /etc/prometheus
+sudo mkdir /var/lib/prometheus
+
+# Download Latest version of Prometheus
+cd /tmp
+curl -s https://api.github.com/repos/prometheus/prometheus/releases/latest \
+| grep browser_download_url | grep linux-amd64 \
+| cut -d '"' -f 4 | wget -i -
+
+# Extract the downloaded tar file
+tar xvf prometheus-*.tar.gz
+cd prometheus-*/
+
+# Move binaries to /usr/local/bin
+sudo mv prometheus promtool /usr/local/bin/
+
+# Move config and console files
+sudo mv consoles/ console_libraries/ /etc/prometheus/
+sudo mv prometheus.yml /etc/prometheus/prometheus.yml
+
+# Set ownership
+sudo chown -R prometheus:prometheus /etc/prometheus /var/lib/prometheus
+sudo chown prometheus:prometheus /usr/local/bin/prometheus /usr/local/bin/promtool
+
+# Create a service file so Prometheus starts automatically on boot.
+          sudo tee /etc/systemd/system/prometheus.service > /dev/null <<EOF
+          [Unit]
+          Description=Prometheus Monitoring
+          Wants=network-online.target
+          After=network-online.target
+          
+          [Service]
+          User=prometheus
+          Group=prometheus
+          Type=simple
+          ExecStart=/usr/local/bin/prometheus \
+            --config.file=/etc/prometheus/prometheus.yml \
+            --storage.tsdb.path=/var/lib/prometheus/ \
+            --web.console.templates=/etc/prometheus/consoles \
+            --web.console.libraries=/etc/prometheus/console_libraries
+          
+          [Install]
+          WantedBy=multi-user.target
+          EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable prometheus
+sudo systemctl start prometheus
+sudo systemctl status prometheus
+
+# TO ACCESS: "http://<Public_IP>:9090"
+
+
+
